@@ -1,0 +1,9 @@
+# Build artifacts
+*.img
+*.zip
+out/
+prebuilt/kernel
+
+.DS_Store
+*~
+*.swp
