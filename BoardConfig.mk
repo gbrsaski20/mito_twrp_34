@@ -69,8 +69,9 @@ BOARD_MKBOOTIMG_ARGS := \
     --tags_offset 0x00000100
 
 # MTK bootloader requires a 512-byte header ("88 16 88 58") in front of both
-# the kernel and the ramdisk. Reuse the wrapper from the LOS 16 device tree.
-BOARD_CUSTOM_BOOTIMG_MK := device/mito/MITOT10_los16/mkbootimg.mk
+# the kernel and the ramdisk. The wrapper is vendored here rather than
+# borrowed from the LOS 16 tree so this repo builds on its own.
+BOARD_CUSTOM_BOOTIMG_MK := device/mito/MITOT10_twrp/mkbootimg.mk
 
 # ---------------------------------------------------------------------------
 # Partitions

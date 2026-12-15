@@ -121,23 +121,61 @@ flash `.dat.br` files (see the notes below).
 
 ## Building
 
-### 1. Get a tree with brotli
+### 0. Sync with the local manifest
 
-The LineageOS Pie manifest does **not** include brotli. Add it yourself:
+`local_manifests/mito_twrp.xml` sets up everything below so you do not have
+to do it by hand. Copy it into your tree and sync:
 
 ```bash
-mkdir -p external/brotli
+mkdir -p .repo/local_manifests
+cp local_manifests/mito_twrp.xml .repo/local_manifests/
+repo sync -j8
+```
+
+What it does, and why each part is needed:
+
+| Action | Reason |
+|---|---|
+| `<remove-project>` LineageOS recovery, add `TeamWin/android_bootable_recovery` @ `android-9.0` | LineageOS's `lineage-16.0` recovery is stock AOSP — its top-level dirs are `applypatch/`, `minui/`, `updater/` with **no** `gui/` and no `twrpTarMain/`. Building it gives plain recovery, without brotli. TeamWin's fork has `gui/`, `twrpTarMain/` and the brotli-capable `updater/blockimg.cpp`. |
+| `<remove-project>` LineageOS busybox, add `TeamWin/android_external_busybox` @ `android-9.0` | TWRP's shell and applets are matched to its ramdisk. |
+| Add `external/brotli` from `memediatek-oreo/android_external_brotli` @ `alps-mp-o1.mp1-V1.59` | Provides the `libbrotli` module. |
+| Add the four Mito trees | device (LOS 16 and TWRP), vendor, kernel. |
+
+Both `<remove-project>` entries are required: two projects cannot share one
+path, so the LineageOS copies must go first.
+
+### 1. Brotli is the point
+
+The LineageOS Pie manifest does **not** include brotli:
+
+```
+aosp-mirror/platform_external_brotli   404
+LineageOS/android_external_brotli      404
+CyanogenMod/android_external_brotli    404
+```
+
+`updater/Android.mk` on `android-9.0` links `libbrotli`, and
+`updater/blockimg.cpp` does `#include <brotli/decode.h>`. Without the module
+the build stops with `module libbrotli not found`.
+
+The repo in the manifest defines it correctly — verified from its
+`Android.bp`:
+
+```python
+cc_library {
+    name: "libbrotli",
+    export_include_dirs: ["include/"],
+    srcs: ["common/*.c", "dec/*.c", "enc/*.c"],
+}
+```
+
+Any AOSP-compatible brotli tree works, as long as the module is named
+`libbrotli` and exports `include/`. To add it by hand instead:
+
+```bash
 git clone https://github.com/memediatek-oreo/android_external_brotli \
     -b alps-mp-o1.mp1-V1.59 external/brotli
 ```
-
-Verified: that repo's `Android.bp` defines a module literally named
-`libbrotli` with `export_include_dirs: ["include/"]`, which is what
-`updater/Android.mk` links against and what `#include <brotli/decode.h>`
-expects. The module compiles `common/`, `dec/` and `enc/`.
-
-Any other AOSP-compatible brotli tree works too, as long as the module is
-named `libbrotli` and exports `include/`.
 
 ### 2. Place the kernel
 
@@ -192,10 +230,15 @@ mito_twrp_34/
 ├── AndroidProducts.mk
 ├── BoardConfig.mk
 ├── twrp_MITOT10.mk
+├── mkbootimg.mk              MTK 512-byte header wrapper (vendored)
 ├── recovery/root/etc/twrp.fstab
 ├── vendor_manifest/manifest.xml
+├── local_manifests/mito_twrp.xml   repo sync setup
 └── prebuilt/kernel          (gitignored — you supply it)
 ```
+
+This tree is self-contained: `mkbootimg.mk` is vendored rather than borrowed
+from the LOS 16 device tree, so you can build recovery without syncing it.
 
 ## Credits
 

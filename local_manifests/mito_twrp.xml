@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Local manifest: LineageOS 16.0 base + TWRP recovery + Mito T10 trees.
+
+  Place at .repo/local_manifests/mito_twrp.xml inside your source tree,
+  then run `repo sync`.
+
+  Paths and branches below were verified against the live repos, not guessed:
+    TeamWin/android_bootable_recovery  branch android-9.0        (has gui/, twrpTarMain/)
+    TeamWin/android_external_busybox   branch android-9.0
+    memediatek-oreo/android_external_brotli branch alps-mp-o1.mp1-V1.59
+                                       (defines module "libbrotli" in Android.bp)
+-->
+<manifest>
+
+  <!--
+    1. Replace AOSP recovery with TWRP.
+
+    LineageOS/android_bootable_recovery at lineage-16.0 is the stock AOSP
+    recovery: its top-level directories are applypatch/, minui/, updater/ ...
+    with no gui/ and no twrpTarMain/. Building it produces a plain recovery,
+    not TWRP, and it has no brotli support.
+
+    TeamWin's fork at android-9.0 does have gui/, twrpTarMain/, and an
+    updater/blockimg.cpp with 18 brotli references. Removing the LineageOS
+    copy first is required; two projects cannot share one path.
+  -->
+  <remove-project name="LineageOS/android_bootable_recovery" />
+  <project path="bootable/recovery"
+           name="TeamWin/android_bootable_recovery"
+           remote="github"
+           revision="android-9.0" />
+
+  <!--
+    2. Busybox.
+
+    TWRP's shell and its applets come from external/busybox. TeamWin maintains
+    their own copy; using it avoids mismatches with the recovery ramdisk.
+  -->
+  <remove-project name="LineageOS/android_external_busybox" />
+  <project path="external/busybox"
+           name="TeamWin/android_external_busybox"
+           remote="github"
+           revision="android-9.0" />
+
+  <!--
+    3. Brotli.
+
+    This is the whole reason the tree exists. Libbrotli is NOT part of the
+    LineageOS Pie manifest: aosp-mirror/platform_external_brotli and
+    LineageOS/android_external_brotli both return 404.
+
+    updater/Android.mk on android-9.0 links `libbrotli` and
+    updater/blockimg.cpp does `#include <brotli/decode.h>`. The repo below
+    provides a cc_library named exactly "libbrotli" with
+    export_include_dirs: ["include/"], which satisfies both.
+
+    Without this, the build fails with "module libbrotli not found".
+  -->
+  <project path="external/brotli"
+           name="memediatek-oreo/android_external_brotli"
+           remote="github"
+           revision="alps-mp-o1.mp1-V1.59" />
+
+  <!--
+    4. Device trees for Mito T10.
+
+    The TWRP tree is self-contained: it vendors its own mkbootimg.mk, so you
+    can drop the MITOT10_los16 project if you only want recovery.
+  -->
+  <project path="device/mito/MITOT10_los16"
+           name="gbrsaski20/android_device_mito_MITOT10_los16"
+           remote="github"
+           revision="lineage-16.0" />
+
+  <project path="device/mito/MITOT10_twrp"
+           name="gbrsaski20/mito_twrp_34"
+           remote="github"
+           revision="android-9.0" />
+
+  <project path="vendor/mito/MITOT10"
+           name="gbrsaski20/proprietary_vendor_mito"
+           remote="github"
+           revision="lineage-16.0" />
+
+  <project path="kernel/mito/MITOT10"
+           name="gbrsaski20/kernel_mito_MITOT10_3.10.108"
+           remote="github"
+           revision="lineage-16.0" />
+
+</manifest>
